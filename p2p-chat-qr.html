@@ -33,6 +33,7 @@ canvas#qr{width:min(82vw,46vh);height:auto;background:#fff;border-radius:8px;ima
 .m small{display:block;font-size:11px;opacity:.7}
 .sys{align-self:center;font-size:12px;color:var(--sub)}
 .row{display:flex;gap:6px}
+#dbg{font-size:11px;color:var(--sub);word-break:break-all;min-height:1.6em}
 .hide{display:none!important}
 </style>
 </head>
@@ -50,6 +51,7 @@ canvas#qr{width:min(82vw,46vh);height:auto;background:#fff;border-radius:8px;ima
 <div id="msg2">相手の画面にカメラを向け、お互いのQRを見せ合ってください</div>
 <canvas id="qr"></canvas>
 <video id="vid" playsinline muted></video>
+<div id="dbg"></div>
 <button id="cancel">やめる</button>
 </div>
 
@@ -149,11 +151,23 @@ async function startCam(){
   catch(e){$("msg2").textContent="カメラを使えません("+(e.name||"error")+")。ブラウザのカメラ権限を確認してください";return}
   const v=$("vid");v.srcObject=stream;await v.play();
   const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
-  timer=setInterval(()=>{
-    if(!v.videoWidth||done)return;
-    cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);
-    const d=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height,{inversionAttempts:"dontInvert"});
-    if(r&&r.data)onScan(r.data);
+  const bd=window.BarcodeDetector?new BarcodeDetector({formats:["qr_code"]}):null;
+  let n=0,busy=false;
+  timer=setInterval(async()=>{
+    if(!v.videoWidth||done||busy)return;
+    busy=true;
+    try{
+      n++;let txt=null;
+      if(bd){const r=await bd.detect(v);if(r.length)txt=r[0].rawValue}
+      if(!txt){
+        cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);
+        const d=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height,{inversionAttempts:"attemptBoth"});
+        if(r&&r.data)txt=r.data;
+      }
+      $("dbg").textContent="映像 "+v.videoWidth+"x"+v.videoHeight+" / 解析 "+n+"回 / "+(bd?"標準+jsQR":"jsQRのみ")+" / "+(txt?"QR検出("+txt.length+"文字 "+txt.slice(0,2)+")":"QRなし");
+      if(txt)onScan(txt);
+    }catch(e){$("dbg").textContent="解析エラー: "+e.message}
+    busy=false;
   },150);
 }
 function stopCam(){clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());stream=null}
