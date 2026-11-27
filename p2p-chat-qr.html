@@ -28,12 +28,32 @@ canvas#qr{width:min(82vw,46vh);height:auto;background:#fff;border-radius:8px;ima
 #vid{width:min(56vw,26vh);border-radius:10px;background:#000;transform:scaleX(-1)}
 #chat{flex:1;min-height:0;display:none;flex-direction:column;gap:8px}
 #log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px}
-.m{max-width:80%;padding:7px 11px;border-radius:14px;background:var(--you);word-break:break-word;white-space:pre-wrap}
-.m.me{align-self:flex-end;background:var(--ac);color:#fff}
-.m small{display:block;font-size:11px;opacity:.7}
 .sys{align-self:center;font-size:12px;color:var(--sub)}
 .row{display:flex;gap:6px}
 #dbg{font-size:11px;color:var(--sub);word-break:break-all;min-height:1.6em}
+.w{max-width:82%;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.w.me{align-self:flex-end;align-items:flex-end}
+.m{padding:7px 11px;border-radius:14px;background:var(--you);word-break:break-word;white-space:pre-wrap}
+.w.me .m{background:var(--ac);color:#fff}
+.m a{color:inherit;text-decoration:underline}
+.m.del{opacity:.5;font-style:italic}
+.m img,.m video{max-width:100%;max-height:260px;border-radius:8px;display:block}
+.m audio{max-width:100%}
+.q{font-size:12px;opacity:.75;border-left:3px solid currentColor;padding-left:6px;margin-bottom:4px}
+.lp{font-size:12px;opacity:.8;margin-top:4px}
+.re{display:flex;gap:4px;font-size:13px}
+.re span{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:0 6px;color:var(--tx)}
+.meta{font-size:11px;color:var(--sub)}
+.tools button{font-size:18px;padding:6px 12px}
+#rbar{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:4px 10px}
+#emo{display:grid;grid-template-columns:repeat(8,1fr);max-height:140px;overflow:auto;padding:6px}
+#emo button,.em{border:0;background:none;font-size:22px;padding:2px}
+#menuBg{position:fixed;inset:0;background:#0006;z-index:60}
+#menu{position:fixed;left:0;right:0;bottom:0;z-index:61;border-radius:16px 16px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+.mrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;justify-content:center}
+#hist{position:fixed;inset:0;background:var(--bg);z-index:70;display:flex;flex-direction:column;gap:8px;padding:12px;padding-top:calc(12px + env(safe-area-inset-top,0px))}
+#hl{flex:1;overflow:auto;font-size:13px}
+.hh{font-weight:600;margin:10px 0 4px}.hm{padding:2px 0;border-bottom:1px solid var(--bd);white-space:pre-wrap;word-break:break-word}
 .hide{display:none!important}
 </style>
 </head>
@@ -44,6 +64,7 @@ canvas#qr{width:min(82vw,46vh);height:auto;background:#fff;border-radius:8px;ima
 <div id="home" class="card">
 <input id="name" placeholder="ニックネーム" maxlength="20">
 <button class="p big" id="go">つなぐ</button>
+<button id="bHist2" style="width:100%;margin-top:8px">履歴・検索</button>
 <p class="hint">お互いに「つなぐ」を押し、画面を向かい合わせて5秒ほど見せ合うと接続されます。</p>
 </div>
 
@@ -56,8 +77,19 @@ canvas#qr{width:min(82vw,46vh);height:auto;background:#fff;border-radius:8px;ima
 </div>
 
 <div id="chat">
+<div class="row" style="align-items:center;justify-content:space-between"><span class="st"><b id="peer"></b> <span id="typing"></span></span><button id="bHist">履歴・検索</button></div>
 <div id="log" class="card"></div>
+<div id="rbar" class="hide"><span id="rtxt"></span><button id="rx">✕</button></div>
+<div id="emo" class="card hide"></div>
+<div class="row tools"><button id="bFile">📎</button><button id="bRec">🎤</button><button id="bLoc">📍</button><button id="bEmo">😊</button></div>
 <div class="row"><input id="msg" placeholder="メッセージ" autocomplete="off"><button class="p" id="send">送信</button></div>
+<input type="file" id="file" class="hide" multiple>
+</div>
+<div id="menuBg" class="hide"></div><div id="menu" class="card hide"></div>
+<div id="hist" class="hide">
+<div class="row"><input id="q" placeholder="履歴を検索"><button id="hx">閉じる</button></div>
+<div class="row"><button id="ex">書き出し(.txt)</button><button id="clr">履歴を削除</button></div>
+<div id="hl"></div>
 </div>
 </div>
 
@@ -116,8 +148,8 @@ function newPC(){
 }
 function bind(ch){
   dc=ch;
-  ch.onopen=()=>{done=true;stopCam();$("link").classList.add("hide");$("chat").style.display="flex";sys("接続しました");$("msg").focus()};
-  ch.onmessage=e=>{try{const d=JSON.parse(e.data);add(d.name,d.text,false)}catch{}};
+  ch.binaryType="arraybuffer";ch.onopen=()=>{done=true;stopCam();$("link").classList.add("hide");$("chat").style.display="flex";chatStart();$("msg").focus()};
+  ch.onmessage=onData;
 }
 
 /* ---- マッチング ---- */
@@ -201,19 +233,195 @@ $("cancel").onclick=()=>{
 warmUp();
 
 /* ---- チャット ---- */
-function add(name,text,me){
-  const d=document.createElement("div");d.className="m"+(me?" me":"");
-  const s=document.createElement("small");s.textContent=name;d.append(s,document.createTextNode(text));
-  $("log").append(d);$("log").scrollTop=1e9;
+const msgs=new Map(),KEY="p2pchat:v1";
+let sess=null,peerName="相手",replyTo=null,editing=null,inc=null,lastTyping=0,typT,saveT,rec,chunks;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const EMO=[...new Intl.Segmenter().segment("👍❤️😂😮😢🙏🎉😀🥹😍😘😎🤔😭😡👎👏💪🔥💯✨😴🤣😅😉🙌👀🤝🍺☕🍣🎮🚃🌸🐶🐱😱🥳😇🤗")].map(x=>x.segment);
+const ready=()=>dc&&dc.readyState==="open";
+const tx=o=>{if(ready())dc.send(JSON.stringify(o))};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const hhmm=ts=>new Date(ts).toTimeString().slice(0,5);
+const URLRE=/https?:\/\/[^\s<>"]+/;
+function sys(t){const d=el("div","sys",t);$("log").append(d);$("log").scrollTop=1e9}
+function linkify(p,text){
+  text.split(/(https?:\/\/[^\s<>"]+)/g).forEach((x,i)=>{
+    if(i%2){const a=el("a","",x);a.href=x;a.target="_blank";a.rel="noopener noreferrer";p.append(a)}else p.append(document.createTextNode(x));
+  });
 }
-function sys(t){const d=document.createElement("div");d.className="sys";d.textContent=t;$("log").append(d);$("log").scrollTop=1e9}
-function send(){
-  const t=$("msg").value.trim();
-  if(!t||!dc||dc.readyState!=="open")return;
-  dc.send(JSON.stringify({name:myName(),text:t}));add(myName(),t,true);$("msg").value="";
+function fileView(f){
+  if(!f.url)return el("div","",(f.kind==="image"?"🖼 ":"📄 ")+f.name+" 受信中 "+Math.round((f.prog||0)*100)+"%");
+  if(f.kind==="image"){const a=el("a");a.href=f.url;a.target="_blank";const i=el("img");i.src=f.url;a.append(i);return a}
+  if(f.kind==="audio"){const a=el("audio");a.controls=true;a.src=f.url;return a}
+  if(f.kind==="video"){const v=el("video");v.controls=true;v.playsInline=true;v.src=f.url;return v}
+  const a=el("a","","📄 "+f.name+" ("+Math.max(1,Math.round(f.size/1024))+"KB)");a.href=f.url;a.download=f.name;return a;
 }
-$("send").onclick=send;
-$("msg").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send()};
+function render(m){
+  let w=$("m-"+m.id),isNew=!w;
+  if(isNew){w=el("div","w"+(m.mine?" me":""));w.id="m-"+m.id;$("log").append(w)}
+  w.textContent="";
+  const b=el("div","m");
+  if(m.del){b.classList.add("del");b.textContent="メッセージは削除されました"}
+  else{
+    if(m.reply)b.append(el("div","q",m.reply.name+": "+m.reply.text));
+    if(m.file)b.append(fileView(m.file));
+    if(m.loc){const a=el("a","","📍 位置情報を開く");a.href="https://www.openstreetmap.org/?mlat="+m.loc.lat+"&mlon="+m.loc.lng+"#map=16/"+m.loc.lat+"/"+m.loc.lng;a.target="_blank";a.rel="noopener noreferrer";b.append(a)}
+    if(m.text){
+      const p=el("div","t");linkify(p,m.text);b.append(p);
+      const u=m.text.match(URLRE);if(u)try{b.append(el("div","lp","🔗 "+new URL(u[0]).hostname))}catch{}
+    }
+  }
+  b.onclick=e=>{if(!m.del&&!e.target.closest("a,audio,video"))openMenu(m)};
+  w.append(b);
+  const rs=Object.entries(m.re||{}).filter(([,v])=>v.length);
+  if(rs.length){const r=el("div","re");rs.forEach(([k,v])=>r.append(el("span","",k+(v.length>1?v.length:""))));w.append(r)}
+  w.append(el("small","meta",hhmm(m.ts)+(m.edited?" (編集済み)":"")+(m.mine&&m.read?" 既読":"")));
+  if(isNew)$("log").scrollTop=1e9;
+}
+function addMsg(m){msgs.set(m.id,m);render(m);save();if(!m.mine){clearTimeout(typT);$("typing").textContent="";readAck()}return m}
+function readAck(){
+  if(document.visibilityState!=="visible"||$("chat").style.display!=="flex")return;
+  const ids=[...msgs.values()].filter(m=>!m.mine&&!m.ackd).map(m=>(m.ackd=true,m.id));
+  if(ids.length)tx({t:"read",ids});
+}
+document.addEventListener("visibilitychange",readAck);
+function toggleRe(m,e,who){m.re=m.re||{};const a=m.re[e]=m.re[e]||[],i=a.indexOf(who);i<0?a.push(who):a.splice(i,1);render(m)}
+const snip=m=>m.text?m.text.slice(0,40):m.file?"["+m.file.name+"]":m.loc?"[位置情報]":"";
+
+/* 受信 */
+function onData(e){
+  if(e.data instanceof ArrayBuffer){
+    if(!inc)return;inc.parts.push(e.data);inc.got+=e.data.byteLength;
+    const p=inc.got/inc.f.size,fl=inc.m.file;if(p-fl.prog>=.05){fl.prog=p;render(inc.m)}
+    return;
+  }
+  let d;try{d=JSON.parse(e.data)}catch{return}
+  const m=msgs.get(d.id);
+  switch(d.t){
+    case "hi":peerName=d.name||"相手";$("peer").textContent=peerName;save();break;
+    case "m":addMsg({id:d.id,mine:false,name:peerName,text:d.text,ts:d.ts,reply:d.reply,loc:d.loc});break;
+    case "fs":inc={f:d,parts:[],got:0,m:addMsg({id:d.id,mine:false,name:peerName,ts:d.ts,reply:d.reply,file:{kind:d.kind,name:d.name,size:d.size,prog:0}})};break;
+    case "fe":if(inc&&inc.m.id===d.id){inc.m.file.url=URL.createObjectURL(new Blob(inc.parts,{type:inc.f.mime}));inc.m.file.prog=1;render(inc.m);inc=null}break;
+    case "typing":$("typing").textContent="入力中…";clearTimeout(typT);typT=setTimeout(()=>$("typing").textContent="",3000);break;
+    case "read":d.ids.forEach(i=>{const x=msgs.get(i);if(x&&x.mine){x.read=true;render(x)}});break;
+    case "del":if(m&&!m.mine){m.del=true;m.text="";m.file=null;m.loc=null;render(m);save()}break;
+    case "edit":if(m&&!m.mine){m.text=d.text;m.edited=true;render(m);save()}break;
+    case "react":if(m)toggleRe(m,d.emoji,"you");break;
+  }
+}
+
+/* 送信 */
+function setBar(t){$("rbar").classList.toggle("hide",!t);$("rtxt").textContent=t||""}
+function setReply(m){replyTo={id:m.id,name:m.mine?"自分":peerName,text:snip(m)};editing=null;setBar("↩ "+replyTo.name+": "+replyTo.text);$("msg").focus()}
+$("rx").onclick=()=>{if(editing)$("msg").value="";replyTo=editing=null;setBar("");$("send").textContent="送信"};
+function sendText(){
+  const t=$("msg").value.trim();if(!t||!ready())return;
+  if(editing){editing.text=t;editing.edited=true;tx({t:"edit",id:editing.id,text:t});render(editing);save();editing=null;$("send").textContent="送信";setBar("")}
+  else{const m=addMsg({id:uid(),mine:true,name:myName(),text:t,ts:Date.now(),reply:replyTo});tx({t:"m",id:m.id,text:t,ts:m.ts,reply:replyTo});replyTo=null;setBar("")}
+  $("msg").value="";
+}
+$("send").onclick=sendText;
+$("msg").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)sendText()};
+$("msg").oninput=()=>{const n=Date.now();if(n-lastTyping>2000){lastTyping=n;tx({t:"typing"})}};
+
+async function shrink(f){
+  if(!/^image\/(jpeg|png|webp)$/.test(f.type))return f;
+  const bm=await createImageBitmap(f),k=Math.min(1,1280/Math.max(bm.width,bm.height));
+  if(k===1&&f.size<400e3)return f;
+  const c=document.createElement("canvas");c.width=bm.width*k|0;c.height=bm.height*k|0;c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
+  return new Promise(r=>c.toBlob(b=>r(new File([b],f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"})),"image/jpeg",.8));
+}
+async function sendFile(f,kind){
+  if(!ready())return;if(f.size>50*1048576){alert("送れるのは50MBまでです");return}
+  const id=uid(),ts=Date.now(),mime=f.type||"application/octet-stream";
+  const m=addMsg({id,mine:true,name:myName(),ts,reply:replyTo,file:{kind,name:f.name,size:f.size,url:URL.createObjectURL(f)}});
+  tx({t:"fs",id,ts,kind,name:f.name,size:f.size,mime,reply:replyTo});replyTo=null;setBar("");
+  const buf=await f.arrayBuffer();
+  for(let o=0;o<buf.byteLength;o+=16384){
+    if(!ready())return;
+    if(dc.bufferedAmount>1<<20)await new Promise(r=>{dc.bufferedAmountLowThreshold=1<<18;dc.onbufferedamountlow=()=>{dc.onbufferedamountlow=null;r()}});
+    dc.send(buf.slice(o,o+16384));
+  }
+  tx({t:"fe",id});
+}
+$("bFile").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+  for(const f of e.target.files){
+    const k=f.type.startsWith("image/")?"image":f.type.startsWith("audio/")?"audio":f.type.startsWith("video/")?"video":"file";
+    try{await sendFile(k==="image"?await shrink(f):f,k)}catch{alert("送信できませんでした: "+f.name)}
+  }
+  e.target.value="";
+};
+$("bRec").onclick=async()=>{
+  if(rec&&rec.state==="recording"){rec.stop();return}
+  if(!ready())return;
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:true});
+    rec=new MediaRecorder(st);chunks=[];
+    rec.ondataavailable=e=>chunks.push(e.data);
+    rec.onstop=()=>{st.getTracks().forEach(t=>t.stop());$("bRec").textContent="🎤";$("bRec").classList.remove("p");
+      const b=new Blob(chunks,{type:rec.mimeType});sendFile(new File([b],"voice-"+hhmm(Date.now()).replace(":","")+".webm",{type:rec.mimeType}),"audio")};
+    rec.start();$("bRec").textContent="⏹";$("bRec").classList.add("p");
+  }catch{alert("マイクを使えません")}
+};
+$("bLoc").onclick=()=>{
+  if(!ready()||!confirm("現在地を相手に送ります。よろしいですか?"))return;
+  navigator.geolocation.getCurrentPosition(p=>{
+    const loc={lat:+p.coords.latitude.toFixed(5),lng:+p.coords.longitude.toFixed(5)};
+    const m=addMsg({id:uid(),mine:true,name:myName(),ts:Date.now(),loc});tx({t:"m",id:m.id,ts:m.ts,loc});
+  },()=>alert("位置情報を取得できません"),{timeout:8000});
+};
+EMO.forEach(e=>{const b=el("button","",e);b.onclick=()=>{$("msg").value+=e;$("msg").focus()};$("emo").append(b)});
+$("bEmo").onclick=()=>$("emo").classList.toggle("hide");
+
+/* メッセージメニュー */
+function closeMenu(){$("menu").classList.add("hide");$("menuBg").classList.add("hide")}
+$("menuBg").onclick=closeMenu;
+function openMenu(m){
+  const mn=$("menu");mn.textContent="";
+  const r=el("div","mrow");
+  EMO.slice(0,7).forEach(e=>{const b=el("button","em",e);b.onclick=()=>{closeMenu();toggleRe(m,e,"me");tx({t:"react",id:m.id,emoji:e})};r.append(b)});
+  const a=el("div","mrow");
+  const add=(t,f)=>{const b=el("button","",t);b.onclick=()=>{closeMenu();f()};a.append(b)};
+  add("返信",()=>setReply(m));
+  if(m.text)add("コピー",()=>navigator.clipboard&&navigator.clipboard.writeText(m.text));
+  if(m.mine&&m.text)add("編集",()=>{editing=m;replyTo=null;$("msg").value=m.text;$("send").textContent="更新";setBar("✏ 編集中");$("msg").focus()});
+  if(m.mine)add("削除",()=>{m.del=true;m.text="";m.file=null;m.loc=null;tx({t:"del",id:m.id});render(m);save()});
+  mn.append(r,a);mn.classList.remove("hide");$("menuBg").classList.remove("hide");
+}
+
+/* 履歴・検索・書き出し(テキストのみ端末内に保存。画像やファイルは保存しない) */
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch{return[]}};
+const snap=()=>({id:sess.id,ts:sess.ts,peer:peerName,msgs:[...msgs.values()].map(m=>({ts:m.ts,mine:m.mine,text:m.text||"",del:m.del,loc:m.loc,file:m.file?{name:m.file.name}:null}))});
+function save(){
+  if(!sess)return;clearTimeout(saveT);
+  saveT=setTimeout(()=>{const a=load().filter(x=>x.id!==sess.id);a.push(snap());try{localStorage.setItem(KEY,JSON.stringify(a.slice(-40)))}catch{}},400);
+}
+const histAll=()=>[...load().filter(x=>!sess||x.id!==sess.id),...(sess?[snap()]:[])];
+const lineOf=(m,s)=>"["+hhmm(m.ts)+"] "+(m.mine?"自分":s.peer)+": "+(m.del?"(削除済み)":m.text||(m.file?"["+m.file.name+"]":m.loc?"[位置情報]":""));
+function renderHist(){
+  const q=$("q").value.trim().toLowerCase(),L=$("hl");L.textContent="";
+  histAll().reverse().forEach(s=>{
+    const ms=s.msgs.filter(m=>!q||lineOf(m,s).toLowerCase().includes(q));
+    if(!ms.length)return;
+    L.append(el("div","hh",new Date(s.ts).toLocaleString("ja-JP")+" "+s.peer+"("+ms.length+"件)"));
+    ms.slice(-200).forEach(m=>L.append(el("div","hm",lineOf(m,s))));
+  });
+  if(!L.children.length)L.textContent="該当する履歴がありません";
+}
+const openHist=()=>{$("q").value="";renderHist();$("hist").classList.remove("hide")};
+$("bHist").onclick=$("bHist2").onclick=openHist;
+$("hx").onclick=()=>$("hist").classList.add("hide");
+$("q").oninput=renderHist;
+$("ex").onclick=()=>{
+  const t=histAll().reverse().map(s=>"=== "+new Date(s.ts).toLocaleString("ja-JP")+" "+s.peer+" ===\n"+s.msgs.map(m=>lineOf(m,s)).join("\n")).join("\n\n");
+  const a=el("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain"}));a.download="p2pchat-history.txt";a.click();
+};
+$("clr").onclick=()=>{if(confirm("保存した履歴をすべて削除します。よろしいですか?")){localStorage.removeItem(KEY);renderHist()}};
+
+function chatStart(){
+  $("log").textContent="";msgs.clear();peerName="相手";$("peer").textContent="";
+  sess={id:uid(),ts:Date.now()};tx({t:"hi",name:myName()});sys("接続しました");
+}
 </script>
 </body>
 </html>
