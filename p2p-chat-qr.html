@@ -101,9 +101,14 @@ function gathered(){
 
 /* ---- WebRTC ---- */
 function newPC(){
-  pc=new RTCPeerConnection(cfg);
-  pc.onconnectionstatechange=()=>{
-    const s=pc.connectionState;
+  const p=new RTCPeerConnection(cfg);pc=p;
+  /* 候補収集は「srflxが取れた時点」で打ち切る(全部待たない) */
+  p.ready=new Promise(res=>{
+    const t=setTimeout(res,1500),f=()=>{clearTimeout(t);res()};
+    p.addEventListener("icecandidate",e=>{if(!e.candidate)f();else if(e.candidate.type==="srflx")setTimeout(f,120)});
+  });
+  p.onconnectionstatechange=()=>{
+    const s=p.connectionState;
     $("st").innerHTML=s==="connected"?"<b>● 接続中</b>":s==="connecting"?"接続処理中…":s==="failed"?"接続失敗":s==="disconnected"||s==="closed"?"切断されました":"未接続";
     if(s==="failed")$("msg2").textContent="接続に失敗しました。「やめる」を押してやり直してください";
     if(s==="disconnected"||s==="closed")sys("相手との接続が切れました");
@@ -116,24 +121,43 @@ function bind(ch){
 }
 
 /* ---- マッチング ---- */
+/* ページを開いた時点で招待QRを先に準備しておく(ボタンを押したら即表示) */
+let warm=null;
+function warmUp(){
+  if(warm){warm.pc.onconnectionstatechange=null;warm.pc.close()}
+  nonce=Math.random().toString(36).slice(2,8);
+  newPC();bind(pc.createDataChannel("chat"));
+  const me=pc,n=nonce;
+  warm={pc:me,nonce:n,t:Date.now(),text:(async()=>{
+    await me.setLocalDescription(await me.createOffer());
+    await me.ready;
+    return "O|"+n+"|"+summarize(me.localDescription.sdp);
+  })()};
+}
+async function getCam(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}}});
+    const v=$("vid");v.srcObject=stream;await v.play();return true;
+  }catch(e){$("msg2").textContent="カメラを使えません("+(e.name||"error")+")。ブラウザのカメラ権限を確認してください";return false}
+}
 async function go(){
   $("home").classList.add("hide");$("link").classList.remove("hide");
-  nonce=Math.random().toString(36).slice(2,8);answering=gotAns=done=false;
-  $("msg2").textContent="QRを作成中…";
-  newPC();bind(pc.createDataChannel("chat"));
-  await pc.setLocalDescription(await pc.createOffer());
-  await gathered();
-  showQR("O|"+nonce+"|"+summarize(pc.localDescription.sdp));
+  $("msg2").textContent="QRを作成中…";$("dbg").textContent="";
+  answering=gotAns=done=false;
+  /* 準備が40秒以上前なら作り直す(NATの対応が切れている可能性) */
+  if(!warm||pc!==warm.pc||Date.now()-warm.t>40000)warmUp();else nonce=warm.nonce;
+  const cam=getCam();          /* カメラ起動とQR作成を並行で行う */
+  try{showQR(await warm.text)}catch{$("msg2").textContent="QRの作成に失敗しました。やり直してください";return}
   $("msg2").textContent="相手の画面にカメラを向け、お互いのQRを見せ合ってください";
-  startCam();
+  if(await cam)loop();
 }
 async function become(n,o){
   $("msg2").textContent="相手を検出。応答QRを作成中…";
-  const old=pc;old.onconnectionstatechange=null;old.close();
+  const old=pc;old.onconnectionstatechange=null;old.close();warm=null;
   newPC();pc.ondatachannel=e=>bind(e.channel);
   await pc.setRemoteDescription(build("offer",o));
   await pc.setLocalDescription(await pc.createAnswer());
-  await gathered();
+  await pc.ready;
   showQR("A|"+n+"|"+summarize(pc.localDescription.sdp));
   $("msg2").textContent="応答QRを表示中。相手がこの画面を読み取るまでそのままでお待ちください";
 }
@@ -146,11 +170,8 @@ function onScan(t){
     pc.setRemoteDescription(build("answer",p.slice(2))).catch(()=>$("msg2").textContent="接続に失敗しました。やり直してください");
   }
 }
-async function startCam(){
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}}})}
-  catch(e){$("msg2").textContent="カメラを使えません("+(e.name||"error")+")。ブラウザのカメラ権限を確認してください";return}
-  const v=$("vid");v.srcObject=stream;await v.play();
-  const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+function loop(){
+  const v=$("vid"),cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
   const bd=window.BarcodeDetector?new BarcodeDetector({formats:["qr_code"]}):null;
   let n=0,busy=false;
   timer=setInterval(async()=>{
@@ -159,8 +180,9 @@ async function startCam(){
     try{
       n++;let txt=null;
       if(bd){const r=await bd.detect(v);if(r.length)txt=r[0].rawValue}
-      if(!txt){
-        cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);
+      if(!txt&&(!bd||n%4===0)){   /* jsQRは重いので、標準検出があるときは4回に1回だけ */
+        const k=Math.min(1,800/v.videoWidth);
+        cv.width=v.videoWidth*k|0;cv.height=v.videoHeight*k|0;cx.drawImage(v,0,0,cv.width,cv.height);
         const d=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height,{inversionAttempts:"attemptBoth"});
         if(r&&r.data)txt=r.data;
       }
@@ -172,7 +194,11 @@ async function startCam(){
 }
 function stopCam(){clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());stream=null}
 $("go").onclick=go;
-$("cancel").onclick=()=>{stopCam();if(pc){pc.onconnectionstatechange=null;pc.close()}$("link").classList.add("hide");$("home").classList.remove("hide");$("st").textContent="未接続"};
+$("cancel").onclick=()=>{
+  stopCam();if(pc){pc.onconnectionstatechange=null;pc.close()}warm=null;
+  $("link").classList.add("hide");$("home").classList.remove("hide");$("st").textContent="未接続";warmUp();
+};
+warmUp();
 
 /* ---- チャット ---- */
 function add(name,text,me){
