@@ -7,10 +7,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--sub:#667085;--ac:#2f6bff;--bd:#dfe3ea;--me:#2f6bff;--you:#e8ebf1;--ok:#12a150;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151c;--card:#1b2030;--tx:#e8ebf3;--sub:#98a2b3;--bd:#2c3347;--you:#2a3146;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#12151c;--card:#1b2030;--tx:#e8ebf3;--sub:#98a2b3;--bd:#2c3347;--you:#2a3146;color-scheme:dark}
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--sub:#667085;--ac:#2f6bff;--bd:#dfe3ea;--you:#e8ebf1;--ok:#12a150;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2030;--tx:#e8ebf3;--sub:#98a2b3;--bd:#2c3347;--you:#2a3146;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--tx);font:15px/1.6 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
@@ -19,208 +17,160 @@ header{display:flex;align-items:center;justify-content:space-between}
 h1{font-size:18px;margin:0}
 .st{font-size:13px;color:var(--sub)}.st b{color:var(--ok)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px}
-.tabs{display:flex;gap:6px;margin-bottom:10px}
-.tabs button{flex:1}
-button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:8px 12px}
-button.p,button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
-textarea,input{font:inherit;width:100%;border:1px solid var(--bd);border-radius:10px;padding:8px;background:var(--bg);color:var(--tx)}
-textarea{height:64px;resize:none;font-size:12px;word-break:break-all}
-.step{font-size:13px;color:var(--sub);margin:8px 0 4px}
-.row{display:flex;gap:6px;margin-top:6px}
+button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:8px 14px}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+button.big{width:100%;padding:16px;font-size:18px;margin-top:10px}
+input{font:inherit;width:100%;border:1px solid var(--bd);border-radius:10px;padding:8px;background:var(--bg);color:var(--tx)}
+.hint{font-size:13px;color:var(--sub);margin:10px 0 0}
+#link{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+#msg2{font-size:14px}
+canvas#qr{width:min(82vw,46vh);height:auto;background:#fff;border-radius:8px;image-rendering:pixelated}
+#vid{width:min(56vw,26vh);border-radius:10px;background:#000;transform:scaleX(-1)}
 #chat{flex:1;min-height:0;display:none;flex-direction:column;gap:8px}
-#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px}
 .m{max-width:80%;padding:7px 11px;border-radius:14px;background:var(--you);word-break:break-word;white-space:pre-wrap}
-.m.me{align-self:flex-end;background:var(--me);color:#fff}
+.m.me{align-self:flex-end;background:var(--ac);color:#fff}
 .m small{display:block;font-size:11px;opacity:.7}
 .sys{align-self:center;font-size:12px;color:var(--sub)}
+.row{display:flex;gap:6px}
 .hide{display:none!important}
-canvas.qr{display:block;margin:8px auto;width:min(70vw,260px);height:auto;background:#fff;border-radius:8px;image-rendering:pixelated}
-details{margin-top:8px;font-size:13px;color:var(--sub)}
-#scan{position:fixed;inset:0;background:#000d;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;color:#fff}
-#scan video{width:min(92vw,420px);border-radius:14px;background:#000}
-#scan p{margin:0;font-size:14px;text-align:center}
 </style>
 </head>
 <body>
 <div class="app">
 <header><h1>P2Pチャット</h1><span class="st" id="st">未接続</span></header>
 
-<div class="card" id="setup">
-<input id="name" placeholder="ニックネーム" maxlength="20" value="">
-<div class="tabs" style="margin-top:10px">
-<button id="tH" class="on">招待する</button><button id="tG">参加する</button>
+<div id="home" class="card">
+<input id="name" placeholder="ニックネーム" maxlength="20">
+<button class="p big" id="go">つなぐ</button>
+<p class="hint">お互いに「つなぐ」を押し、画面を向かい合わせて5秒ほど見せ合うと接続されます。</p>
 </div>
 
-<div id="host">
-<div class="step">① 招待QRを作って、相手のカメラに向ける</div>
-<button class="p" id="mkOffer">招待QRを作成</button>
-<canvas class="qr hide" id="offerQR"></canvas>
-<div class="step">② 相手の画面に出た応答QRを読み取る</div>
-<button class="p" id="scanAns">応答QRを読み取る</button>
-<details><summary>コードで手動接続</summary>
-<textarea id="offer" readonly></textarea>
-<div class="row"><button id="cpOffer">招待コードをコピー</button></div>
-<textarea id="ansIn" placeholder="応答コードを貼る" style="margin-top:6px"></textarea>
-<div class="row"><button id="conn">接続</button></div></details>
+<div id="link" class="hide">
+<div id="msg2">相手の画面にカメラを向け、お互いのQRを見せ合ってください</div>
+<canvas id="qr"></canvas>
+<video id="vid" playsinline muted></video>
+<button id="cancel">やめる</button>
 </div>
-
-<div id="guest" class="hide">
-<div class="step">① 相手の招待QRを読み取る</div>
-<button class="p" id="scanOff">招待QRを読み取る</button>
-<div class="step">② 表示された応答QRを、相手のカメラに向ける</div>
-<canvas class="qr hide" id="ansQR"></canvas>
-<details><summary>コードで手動接続</summary>
-<textarea id="offIn" placeholder="招待コードを貼る"></textarea>
-<div class="row"><button id="mkAns">応答コードを作成</button></div>
-<textarea id="ans" readonly style="margin-top:6px"></textarea>
-<div class="row"><button id="cpAns">応答コードをコピー</button></div></details>
-</div>
-</div>
-
-<div id="scan"><video id="vid" playsinline muted></video><p id="scanMsg">QRコードを枠内に映してください</p><button id="shot" class="p hide">カメラアプリで撮影して読み取る</button><input type="file" id="pic" accept="image/*" capture="user" class="hide"><button id="scanX">キャンセル</button></div>
 
 <div id="chat">
 <div id="log" class="card"></div>
-<div class="row" style="margin:0">
-<input id="msg" placeholder="メッセージ" autocomplete="off">
-<button class="p" id="send">送信</button>
-</div>
+<div class="row"><input id="msg" placeholder="メッセージ" autocomplete="off"><button class="p" id="send">送信</button></div>
 </div>
 </div>
 
 <script>
 const $=id=>document.getElementById(id);
-let pc,dc;
 const cfg={iceServers:[{urls:"stun:stun.l.google.com:19302"}]};
-const b2s=u=>btoa(String.fromCharCode(...u));
-const s2b=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-async function pack(o){
-  const j=JSON.stringify(o);
-  if(!window.CompressionStream)return "r"+btoa(unescape(encodeURIComponent(j)));
-  const r=new Blob([j]).stream().pipeThrough(new CompressionStream("deflate-raw"));
-  return "z"+b2s(new Uint8Array(await new Response(r).arrayBuffer()));
-}
-async function unpack(t){
-  t=t.trim();
-  if(t[0]==="r")return JSON.parse(decodeURIComponent(escape(atob(t.slice(1)))));
-  const r=new Blob([s2b(t.slice(1))]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  return JSON.parse(await new Response(r).text());
-}
-function drawQR(id,text){
-  const q=qrcode(0,"L");q.addData(text,"Byte");q.make();
-  const n=q.getModuleCount(),m=4,z=6,c=$(id),x=c.getContext("2d");
-  c.width=c.height=(n+m*2)*z;x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#000";
-  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+m)*z,(r+m)*z,z,z);
-  c.classList.remove("hide");
-}
-let stream,raf;
-function stopScan(){cancelAnimationFrame(raf);stream?.getTracks().forEach(t=>t.stop());stream=null;$("scan").style.display="none"}
-let pend;
-async function scan(cb){pend=cb;$("shot").classList.add("hide");$("vid").classList.remove("hide");
-  $("scan").style.display="flex";$("scanMsg").textContent="QRコードを枠内に映してください";
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}})}
-  catch(e){$("scanMsg").textContent="ライブカメラを使えません("+(e.name||"error")+")。下のボタンでカメラアプリから撮影して読み取れます。";$("vid").classList.add("hide");$("shot").classList.remove("hide");return}
-  const v=$("vid");v.srcObject=stream;await v.play();
-  const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
-  const tick=()=>{
-    if(v.videoWidth){
-      cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);
-      const d=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height);
-      if(r&&r.data){stopScan();cb(r.data);return}
-    }
-    raf=requestAnimationFrame(tick);
-  };
-  tick();
-}
-$("scanX").onclick=stopScan;
-$("shot").onclick=()=>$("pic").click();
-$("pic").onchange=async e=>{
-  const f=e.target.files[0];e.target.value="";if(!f)return;
-  try{
-    const bm=await createImageBitmap(f),k=Math.min(1,1400/Math.max(bm.width,bm.height));
-    const cv=document.createElement("canvas");cv.width=bm.width*k|0;cv.height=bm.height*k|0;
-    const cx=cv.getContext("2d");cx.drawImage(bm,0,0,cv.width,cv.height);
-    const d=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height,{inversionAttempts:"attemptBoth"});
-    if(r&&r.data){stopScan();pend(r.data);return}
-  }catch{}
-  $("scanMsg").textContent="QRを読み取れませんでした。QR全体が写るようにもう一度撮影してください。";
-};
+let pc,dc,nonce,answering,gotAns,done,stream,timer;
 const myName=()=>$("name").value.trim()||"名無し";
 
-function setTab(h){
-  $("host").classList.toggle("hide",!h);$("guest").classList.toggle("hide",h);
-  $("tH").classList.toggle("on",h);$("tG").classList.toggle("on",!h);
+/* ---- SDP圧縮(QRを小さくするため必要最小限だけ送る) ---- */
+const hex2b64=h=>btoa(String.fromCharCode(...h.match(/../g).map(x=>parseInt(x,16))));
+const b642hex=b=>[...atob(b)].map(c=>c.charCodeAt(0).toString(16).padStart(2,"0").toUpperCase()).join(":");
+function summarize(sdp){
+  const g=k=>sdp.match(new RegExp("a="+k+":(.+)"))[1].trim();
+  const fp=g("fingerprint").split(" ")[1].replace(/:/g,"");
+  const c=sdp.split(/\r?\n/).filter(l=>l.startsWith("a=candidate:")).map(l=>l.slice(12).split(" ").slice(0,8))
+    .filter(f=>f[2].toLowerCase()==="udp"&&!f[4].includes(":"))
+    .sort((a,b)=>(b[7]==="srflx")-(a[7]==="srflx")).slice(0,2).map(f=>f.join(" ")).join(";");
+  return [g("ice-ufrag"),g("ice-pwd"),hex2b64(fp),c].join("|");
 }
-$("tH").onclick=()=>setTab(true);$("tG").onclick=()=>setTab(false);
-
-function newPC(){
-  pc=new RTCPeerConnection(cfg);
-  pc.onconnectionstatechange=()=>{
-    const s=pc.connectionState;
-    $("st").innerHTML=s==="connected"?"<b>● 接続中</b>":s==="connecting"?"接続処理中…":s==="failed"?"接続失敗":s==="disconnected"||s==="closed"?"切断されました":"未接続";
-    if(s==="disconnected"||s==="closed")sys("相手との接続が切れました");
-  };
+function build(type,[u,p,f,c]){
+  const L=["v=0","o=- 1 1 IN IP4 127.0.0.1","s=-","t=0 0","a=group:BUNDLE 0","a=msid-semantic: WMS",
+    "m=application 9 UDP/DTLS/SCTP webrtc-datachannel","c=IN IP4 0.0.0.0","a=ice-ufrag:"+u,"a=ice-pwd:"+p,
+    "a=fingerprint:sha-256 "+b642hex(f),"a=setup:"+(type==="offer"?"actpass":"active"),"a=mid:0","a=sctp-port:5000",
+    "a=max-message-size:262144",...c.split(";").filter(Boolean).map(x=>"a=candidate:"+x),"a=end-of-candidates"];
+  return {type,sdp:L.join("\r\n")+"\r\n"};
+}
+function showQR(text){
+  const q=qrcode(0,"L");q.addData(text,"Byte");q.make();
+  const n=q.getModuleCount(),m=4,z=Math.max(4,Math.floor(560/(n+m*2))),c=$("qr"),x=c.getContext("2d");
+  c.width=c.height=(n+m*2)*z;x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#000";
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+m)*z,(r+m)*z,z,z);
 }
 function gathered(){
   return new Promise(r=>{
     if(pc.iceGatheringState==="complete")return r();
     const f=()=>{if(pc.iceGatheringState==="complete"){pc.removeEventListener("icegatheringstatechange",f);r()}};
-    pc.addEventListener("icegatheringstatechange",f);
-    setTimeout(r,5000);
+    pc.addEventListener("icegatheringstatechange",f);setTimeout(r,3000);
   });
+}
+
+/* ---- WebRTC ---- */
+function newPC(){
+  pc=new RTCPeerConnection(cfg);
+  pc.onconnectionstatechange=()=>{
+    const s=pc.connectionState;
+    $("st").innerHTML=s==="connected"?"<b>● 接続中</b>":s==="connecting"?"接続処理中…":s==="failed"?"接続失敗":s==="disconnected"||s==="closed"?"切断されました":"未接続";
+    if(s==="failed")$("msg2").textContent="接続に失敗しました。「やめる」を押してやり直してください";
+    if(s==="disconnected"||s==="closed")sys("相手との接続が切れました");
+  };
 }
 function bind(ch){
   dc=ch;
-  ch.onopen=()=>{$("setup").classList.add("hide");$("chat").style.display="flex";sys("接続しました");$("msg").focus()};
+  ch.onopen=()=>{done=true;stopCam();$("link").classList.add("hide");$("chat").style.display="flex";sys("接続しました");$("msg").focus()};
   ch.onmessage=e=>{try{const d=JSON.parse(e.data);add(d.name,d.text,false)}catch{}};
-  ch.onclose=()=>sys("チャネルが閉じました");
 }
-function add(name,text,me){
-  const d=document.createElement("div");d.className="m"+(me?" me":"");
-  const s=document.createElement("small");s.textContent=name;
-  d.append(s,document.createTextNode(text));
-  $("log").append(d);$("log").scrollTop=1e9;
-}
-function sys(t){const d=document.createElement("div");d.className="sys";d.textContent=t;$("log").append(d);$("log").scrollTop=1e9}
 
-async function makeOffer(){
-  $("mkOffer").disabled=true;$("mkOffer").textContent="作成中…";
+/* ---- マッチング ---- */
+async function go(){
+  $("home").classList.add("hide");$("link").classList.remove("hide");
+  nonce=Math.random().toString(36).slice(2,8);answering=gotAns=done=false;
+  $("msg2").textContent="QRを作成中…";
   newPC();bind(pc.createDataChannel("chat"));
   await pc.setLocalDescription(await pc.createOffer());
   await gathered();
-  const c=await pack(pc.localDescription);$("offer").value=c;
-  try{drawQR("offerQR",c)}catch{alert("QRにするにはデータが大きすぎます。コード方式を使ってください。")}
-  $("mkOffer").textContent="作成済み";
+  showQR("O|"+nonce+"|"+summarize(pc.localDescription.sdp));
+  $("msg2").textContent="相手の画面にカメラを向け、お互いのQRを見せ合ってください";
+  startCam();
 }
-async function takeAnswer(code){
-  try{await pc.setRemoteDescription(await unpack(code));$("st").textContent="接続処理中…"}
-  catch{alert("応答コードが正しくありません。先に招待QRを作成してください。")}
+async function become(n,o){
+  $("msg2").textContent="相手を検出。応答QRを作成中…";
+  const old=pc;old.onconnectionstatechange=null;old.close();
+  newPC();pc.ondatachannel=e=>bind(e.channel);
+  await pc.setRemoteDescription(build("offer",o));
+  await pc.setLocalDescription(await pc.createAnswer());
+  await gathered();
+  showQR("A|"+n+"|"+summarize(pc.localDescription.sdp));
+  $("msg2").textContent="応答QRを表示中。相手がこの画面を読み取るまでそのままでお待ちください";
 }
-async function takeOffer(code){
-  try{
-    const o=await unpack(code);
-    newPC();pc.ondatachannel=e=>bind(e.channel);
-    await pc.setRemoteDescription(o);
-    await pc.setLocalDescription(await pc.createAnswer());
-    await gathered();
-    const c=await pack(pc.localDescription);$("ans").value=c;
-    try{drawQR("ansQR",c)}catch{alert("QRにするにはデータが大きすぎます。コード方式を使ってください。")}
-  }catch{alert("招待コードが正しくありません")}
+function onScan(t){
+  const p=t.split("|");if(p.length<6||done)return;
+  if(p[0]==="O"&&!answering&&p[1]!==nonce&&p[1]<nonce){
+    answering=true;become(p[1],p.slice(2)).catch(()=>$("msg2").textContent="読み取りに失敗しました。やり直してください");
+  }else if(p[0]==="A"&&p[1]===nonce&&!gotAns){
+    gotAns=true;$("msg2").textContent="応答を受信。接続中…";
+    pc.setRemoteDescription(build("answer",p.slice(2))).catch(()=>$("msg2").textContent="接続に失敗しました。やり直してください");
+  }
 }
-$("mkOffer").onclick=makeOffer;
-$("scanAns").onclick=()=>pc?scan(takeAnswer):alert("先に招待QRを作成してください");
-$("scanOff").onclick=()=>scan(takeOffer);
-$("conn").onclick=()=>takeAnswer($("ansIn").value);
-$("mkAns").onclick=()=>takeOffer($("offIn").value);
-const cp=(id,b)=>{$(id).select();navigator.clipboard?.writeText($(id).value).catch(()=>document.execCommand("copy"));const t=b.textContent;b.textContent="コピーしました";setTimeout(()=>b.textContent=t,1200)};
-$("cpOffer").onclick=e=>cp("offer",e.target);
-$("cpAns").onclick=e=>cp("ans",e.target);
+async function startCam(){
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}}})}
+  catch(e){$("msg2").textContent="カメラを使えません("+(e.name||"error")+")。ブラウザのカメラ権限を確認してください";return}
+  const v=$("vid");v.srcObject=stream;await v.play();
+  const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+  timer=setInterval(()=>{
+    if(!v.videoWidth||done)return;
+    cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);
+    const d=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height,{inversionAttempts:"dontInvert"});
+    if(r&&r.data)onScan(r.data);
+  },150);
+}
+function stopCam(){clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());stream=null}
+$("go").onclick=go;
+$("cancel").onclick=()=>{stopCam();if(pc){pc.onconnectionstatechange=null;pc.close()}$("link").classList.add("hide");$("home").classList.remove("hide");$("st").textContent="未接続"};
 
+/* ---- チャット ---- */
+function add(name,text,me){
+  const d=document.createElement("div");d.className="m"+(me?" me":"");
+  const s=document.createElement("small");s.textContent=name;d.append(s,document.createTextNode(text));
+  $("log").append(d);$("log").scrollTop=1e9;
+}
+function sys(t){const d=document.createElement("div");d.className="sys";d.textContent=t;$("log").append(d);$("log").scrollTop=1e9}
 function send(){
   const t=$("msg").value.trim();
   if(!t||!dc||dc.readyState!=="open")return;
-  dc.send(JSON.stringify({name:myName(),text:t}));
-  add(myName(),t,true);$("msg").value="";
+  dc.send(JSON.stringify({name:myName(),text:t}));add(myName(),t,true);$("msg").value="";
 }
 $("send").onclick=send;
 $("msg").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send()};
