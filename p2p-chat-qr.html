@@ -530,9 +530,10 @@ canvas#qr{width:min(82vw,44vh);height:auto;background:#fff;image-rendering:pixel
 
 <section id="home" class="facet"><div class="content pad">
 <button class="facet row" id="homeProf" aria-label="プロフィールを編集"><div class="content"><span class="who"><span class="av" id="hAv"></span><span><b id="hName"></b><small id="hBio"></small></span></span><span class="state">編集</span></div></button>
+<div class="fg" style="margin:0 0 14px"><label for="pass">合言葉(任意)</label><div class="fld"><input id="pass" maxlength="30" placeholder="お互い同じ合言葉を入れると接続できます" autocomplete="off"></div></div>
 <button class="facet btn " id="go" data-on="true"><div class="frost"></div><span class="content">つなぐ</span></button>
 <div class="row-h" style="margin-top:16px"><span class="state">効果音</span><button class="sw" id="snd" role="switch" aria-checked="true" aria-label="効果音"></button></div>
-<p class="hint">お互いに「つなぐ」を押し、画面を向かい合わせて5秒ほど見せ合うと接続されます。ニックネームやアイコンは、プロフィールから変えられます。</p>
+<p class="hint">お互いに「つなぐ」を押し、画面を向かい合わせて5秒ほど見せ合うと接続されます。ニックネームやアイコンは、プロフィールから変えられます。合言葉を入れた場合は、お互い同じ合言葉でないと接続されません(どちらも空欄ならそのまま接続されます)。</p>
 </div></section>
 
 <section id="link" class="hide">
@@ -546,6 +547,7 @@ canvas#qr{width:min(82vw,44vh);height:auto;background:#fff;image-rendering:pixel
 <section id="chat">
 <div class="facet" style="--c:12px"><div class="content bar"><span class="who"><span class="av" id="pAv">🙂</span><span><b id="peer"></b> <span class="state" id="typing"></span><small id="peerBio"></small></span></span><span class="badge idle stb">未接続</span></div></div>
 <div id="logw" class="facet"><div id="log" class="content"></div></div>
+<div id="reBar" class="facet hide" style="--c:12px"><div class="content" style="padding:12px;display:grid;gap:10px"><span class="state" id="reTxt">接続が切れました。もう一度つなぐ場合は、お互いに「再接続」を押して画面を見せ合ってください(この画面の履歴は残ります)</span><div class="hrow" style="margin-top:0"><button class="facet btn" id="reBtn" data-on="true"><div class="frost"></div><span class="content">再接続</span></button><button class="facet btn sub" id="reHome" data-on="true"><div class="frost"></div><span class="content">ホームへ</span></button></div></div></div>
 <div id="rbar" class="hide"><span id="rtxt"></span><button class="xb" id="rx" aria-label="取り消し">✕</button></div>
 <div class="tools"><button class="facet btn sub icon" id="bFile" data-on="true" data-tip="ファイル・画像" aria-label="ファイル・画像"><div class="frost"></div><span class="content"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 01-7-7L13.5 4a3.4 3.4 0 014.8 4.8L10 17a1.8 1.8 0 01-2.6-2.6L14.5 7.3"/></svg></span></button><button class="facet btn sub icon" id="bRec" data-on="true" data-tip="音声メッセージ" aria-label="音声メッセージ"><div class="frost"></div><span class="content"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l1.5-2h3L15 6v6l-1.5 2h-3L9 12zM5 11a7 7 0 0014 0M12 18v3"/></svg></span></button><button class="facet btn sub icon" id="bLoc" data-on="true" data-tip="位置情報" aria-label="位置情報"><div class="frost"></div><span class="content"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-6-6-11a6 6 0 0112 0c0 5-6 11-6 11z"/><path d="M12 10v.01"/></svg></span></button><button class="facet btn sub icon" id="bEmo" data-on="true" data-tip="絵文字" aria-label="絵文字"><div class="frost"></div><span class="content"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14c1 1.5 2 2 3.5 2s2.5-.5 3.5-2M9 9.5v.01M15 9.5v.01"/></svg></span></button></div>
 <div class="comp"><div class="fld"><input id="msg" placeholder="メッセージ" autocomplete="off"></div><button class="facet btn" id="send" data-on="true"><div class="frost"></div><span class="content"><i class="spin sm"></i><span id="sendT">送信</span></span></button></div>
@@ -947,6 +949,7 @@ const $=id=>document.getElementById(id);
 const setSt=(k,t)=>document.querySelectorAll(".stb").forEach(b=>{b.className="badge stb "+k;b.textContent=t});
 const cfg={iceServers:[{urls:"stun:stun.l.google.com:19302"}]};
 let pc,dc,nonce,answering,gotAns,done,stream,timer;
+let inChat=false,lostF=false,resumeF=false,dropT,authed=false,myN="",authT,aq=Promise.resolve(),chkName="";
 /* ---- プロフィール(この端末に保存) ---- */
 const PK="p2pchat:profile";
 const ICONS=[...new Intl.Segmenter().segment("🙂😎🦊🐱🐶🐼🐧🦉🌸⭐🔥🍣🎮🚃🌙☕")].map(x=>x.segment);
@@ -995,17 +998,87 @@ function newPC(){
     p.addEventListener("icecandidate",e=>{if(!e.candidate)f();else if(e.candidate.type==="srflx")setTimeout(f,120)});
   });
   p.onconnectionstatechange=()=>{
-    const s=p.connectionState;
-    setSt(s==="connected"?"ok":s==="failed"?"err":"idle",s==="connected"?"接続中":s==="connecting"?"接続処理中…":s==="failed"?"接続失敗":s==="disconnected"||s==="closed"?"切断":"未接続");
-    if(s==="failed"){$("msg2").textContent="接続に失敗しました。「やめる」を押してやり直してください";Cryo.toast("err","接続に失敗しました")}
-    if(s==="disconnected"||s==="closed"){sys("相手との接続が切れました");Cryo.toast("err","相手との接続が切れました")}
+    if(p!==pc)return;
+    const s=p.connectionState;clearTimeout(dropT);
+    if(s==="connected"){
+      setSt("ok","接続中");
+      if(inChat&&lostF&&ready()){lostF=false;$("reBar").classList.add("hide");sys("接続が復帰しました");Cryo.toast("ok","接続が復帰しました")}
+      return;
+    }
+    setSt(s==="failed"?"err":"idle",s==="connecting"?"接続処理中…":s==="failed"?"接続失敗":s==="closed"?"切断":s==="disconnected"?"不安定…":"未接続");
+    if(inChat){
+      if(s==="failed"||s==="closed")lost();
+      else dropT=setTimeout(()=>{if(p===pc&&p.connectionState!=="connected")lost()},8000);   /* 一時的な切れなら復帰を待つ */
+    }else if(s==="failed"){$("msg2").textContent="接続に失敗しました。「やめる」を押してやり直してください";Cryo.toast("err","接続に失敗しました")}
   };
 }
 function bind(ch){
   dc=ch;
-  ch.binaryType="arraybuffer";ch.onopen=()=>{done=true;stopCam();$("link").classList.add("hide");$("chat").style.display="flex";document.body.classList.add("inchat");chatStart();$("msg").focus()};
+  ch.binaryType="arraybuffer";
+  ch.onopen=()=>{done=true;stopCam();$("msg2").textContent="合言葉を確認中…";authStart()};
   ch.onmessage=onData;
+  ch.onclose=()=>{if(ch===dc)lost()};
 }
+
+/* ---- 合言葉(簡易) ----
+   接続後、お互いが HMAC-SHA256(合言葉, 相手の乱数 + 双方のDTLS指紋) を送り合って確認する。合言葉そのものは送らない。
+   一致しなければ切断。確認が済むまで、チャットのメッセージは処理しない。 */
+const PW="p2pchat:pass";
+const fpOf=t=>((t.match(/a=fingerprint:\S+ (\S+)/)||[])[1]||"").toUpperCase();
+async function mac(n){
+  const E=new TextEncoder(),k=await crypto.subtle.importKey("raw",E.encode("p2pchat|"+$("pass").value.trim()),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const fp=[fpOf(pc.localDescription.sdp),fpOf(pc.remoteDescription.sdp)].sort().join("/");
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC",k,E.encode(n+"|"+fp)))));
+}
+function authStart(){
+  authed=false;clearTimeout(authT);
+  myN=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12))));
+  tx({t:"auth",n:myN});
+  authT=setTimeout(()=>{if(!authed)authFail("相手から確認が返ってきません(相手のページが古い可能性があります)。")},6000);
+}
+function authFail(t){
+  clearTimeout(authT);authed=false;
+  $("msg2").textContent=t+" 「やめる」を押してやり直してください";Cryo.toast("err",t);
+  if(dc)dc.onclose=null;
+  if(pc){pc.onconnectionstatechange=null;pc.close()}
+}
+async function handle(e){
+  if(authed)return onChat(e);
+  if(typeof e.data!=="string")return;
+  let d;try{d=JSON.parse(e.data)}catch{return}
+  if(d.t==="auth"&&typeof d.n==="string")tx({t:"proof",h:await mac(d.n)});
+  else if(d.t==="proof"){
+    if(d.h===await mac(myN)){authed=true;clearTimeout(authT);enterChat()}
+    else authFail("合言葉が一致しません。")
+  }
+}
+/* 受信は1本の列に並べて順番に処理する(確認が済む前に届いたメッセージを取りこぼさないため) */
+function onData(e){aq=aq.then(()=>handle(e)).catch(()=>{})}
+
+/* ---- チャット画面への出入り・切断・再接続 ---- */
+function enterChat(){
+  inChat=true;lostF=false;
+  $("link").classList.add("hide");$("chat").style.display="flex";document.body.classList.add("inchat");
+  chatStart();$("msg").focus();
+}
+function lost(){
+  if(!inChat||lostF)return;
+  lostF=true;clearTimeout(dropT);setSt("err","切断");
+  if(inc){inc.m.failed=true;inc.m.file.err=true;render(inc.m);inc=null}   /* 受信途中のファイルは失敗扱い */
+  sys("相手との接続が切れました");Cryo.toast("err","相手との接続が切れました");
+  $("reBar").classList.remove("hide");$("log").scrollTop=1e9;
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&inChat&&!ready())lost()});
+/* resume=true: 同じ画面の履歴を残したままQRに戻る / false: ホームへ戻る */
+function toLink(resume){
+  clearTimeout(dropT);clearTimeout(authT);inChat=false;lostF=false;resumeF=resume;inc=null;
+  if(dc){dc.onclose=null;dc.onmessage=null}
+  if(pc){pc.onconnectionstatechange=null;pc.close()}
+  warm=null;dc=null;
+  $("reBar").classList.add("hide");$("chat").style.display="";document.body.classList.remove("inchat");setSt("idle","未接続");
+  if(resume)go();else{$("link").classList.add("hide");$("home").classList.remove("hide");warmUp()}
+}
+
 
 /* ---- マッチング ---- */
 /* ページを開いた時点で招待QRを先に準備しておく(ボタンを押したら即表示) */
@@ -1082,7 +1155,7 @@ function loop(){
 function stopCam(){clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());stream=null}
 $("go").onclick=go;
 $("cancel").onclick=()=>{
-  stopCam();if(pc){pc.onconnectionstatechange=null;pc.close()}warm=null;
+  stopCam();clearTimeout(authT);resumeF=false;inChat=false;if(pc){pc.onconnectionstatechange=null;pc.close()}warm=null;
   $("link").classList.add("hide");$("home").classList.remove("hide");setSt("idle","未接続");warmUp();
 };
 warmUp();
@@ -1093,6 +1166,7 @@ let sess=null,peerName="相手",replyTo=null,editing=null,inc=null,lastTyping=0,
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const EMO=[...new Intl.Segmenter().segment("👍❤️😂😮😢🙏🎉😀🥹😍😘😎🤔😭😡👎👏💪🔥💯✨😴🤣😅😉🙌👀🤝🍺☕🍣🎮🚃🌸🐶🐱😱🥳😇🤗")].map(x=>x.segment);
 const ready=()=>dc&&dc.readyState==="open";
+const needConn=()=>{if(ready())return true;Cryo.toast("err","接続が切れています");return false};
 const tx=o=>{if(ready())dc.send(JSON.stringify(o))};
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const hhmm=ts=>new Date(ts).toTimeString().slice(0,5);
@@ -1104,6 +1178,7 @@ function linkify(p,text){
   });
 }
 function fileView(f){
+  if(f.err)return el("div","","⚠ "+f.name+" を受信できませんでした(接続が切れました)");
   if(!f.url)return el("div","",(f.kind==="image"?"🖼 ":"📄 ")+f.name+" 受信中 "+Math.round((f.prog||0)*100)+"%");
   if(f.kind==="image"){const a=el("a");a.href=f.url;a.target="_blank";const i=el("img");i.src=f.url;a.append(i);return a}
   if(f.kind==="audio"){const a=el("audio");a.controls=true;a.src=f.url;return a}
@@ -1160,7 +1235,7 @@ function toggleRe(m,e,who){m.re=m.re||{};const a=m.re[e]=m.re[e]||[],i=a.indexOf
 const snip=m=>m.text?m.text.slice(0,40):m.file?"["+m.file.name+"]":m.loc?"[位置情報]":"";
 
 /* 受信 */
-function onData(e){
+function onChat(e){
   if(e.data instanceof ArrayBuffer){
     if(!inc)return;inc.parts.push(e.data);inc.got+=e.data.byteLength;
     const p=inc.got/inc.f.size,fl=inc.m.file;if(p-fl.prog>=.05){fl.prog=p;render(inc.m)}
@@ -1169,7 +1244,7 @@ function onData(e){
   let d;try{d=JSON.parse(e.data)}catch{return}
   const m=msgs.get(d.id);
   switch(d.t){
-    case "hi":peerName=d.name||"相手";$("peer").textContent=peerName;$("pAv").textContent=d.icon||"🙂";$("peerBio").textContent=d.bio||"";save();break;
+    case "hi":if(chkName&&chkName!=="相手"&&d.name&&d.name!==chkName)sys("相手の名前が「"+chkName+"」から「"+d.name+"」に変わりました。別の人でないか確認してください");chkName="";peerName=d.name||"相手";$("peer").textContent=peerName;$("pAv").textContent=d.icon||"🙂";$("peerBio").textContent=d.bio||"";save();break;
     case "m":addMsg({id:d.id,mine:false,name:peerName,text:d.text,ts:d.ts,reply:d.reply,loc:d.loc});break;
     case "fs":inc={f:d,parts:[],got:0,m:addMsg({id:d.id,mine:false,name:peerName,ts:d.ts,reply:d.reply,file:{kind:d.kind,name:d.name,size:d.size,prog:0}})};break;
     case "fe":if(inc&&inc.m.id===d.id){inc.m.file.url=URL.createObjectURL(new Blob(inc.parts,{type:inc.f.mime}));inc.m.file.prog=1;render(inc.m);inc=null}break;
@@ -1186,7 +1261,7 @@ function setBar(t){$("rbar").classList.toggle("hide",!t);$("rtxt").textContent=t
 function setReply(m){replyTo={id:m.id,name:m.mine?"自分":peerName,text:snip(m)};editing=null;setBar("↩ "+replyTo.name+": "+replyTo.text);$("msg").focus()}
 $("rx").onclick=()=>{if(editing)$("msg").value="";replyTo=editing=null;setBar("");$("sendT").textContent="送信"};
 function sendText(){
-  const t=$("msg").value.trim();if(!t||!ready())return;
+  const t=$("msg").value.trim();if(!t||!needConn())return;
   if(editing){editing.text=t;editing.edited=true;tx({t:"edit",id:editing.id,text:t});render(editing);save();editing=null;$("sendT").textContent="送信";setBar("")}
   else{const m=addMsg({id:uid(),mine:true,name:myName(),text:t,ts:Date.now(),reply:replyTo,sending:true});tx({t:"m",id:m.id,text:t,ts:m.ts,reply:replyTo});track(m);replyTo=null;setBar("")}
   $("msg").value="";
@@ -1203,7 +1278,7 @@ async function shrink(f){
   return new Promise(r=>c.toBlob(b=>r(new File([b],f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"})),"image/jpeg",.8));
 }
 async function sendFile(f,kind){
-  if(!ready())return;if(f.size>50*1048576){Cryo.toast("err","送れるのは50MBまでです");return}
+  if(!needConn())return;if(f.size>50*1048576){Cryo.toast("err","送れるのは50MBまでです");return}
   const id=uid(),ts=Date.now(),mime=f.type||"application/octet-stream";
   const m=addMsg({id,mine:true,name:myName(),ts,reply:replyTo,file:{kind,name:f.name,size:f.size,url:URL.createObjectURL(f)},sending:true});
   tx({t:"fs",id,ts,kind,name:f.name,size:f.size,mime,reply:replyTo});replyTo=null;setBar("");
@@ -1225,7 +1300,7 @@ $("file").onchange=async e=>{
 };
 $("bRec").onclick=async()=>{
   if(rec&&rec.state==="recording"){rec.stop();return}
-  if(!ready())return;
+  if(!needConn())return;
   try{
     const st=await navigator.mediaDevices.getUserMedia({audio:true});
     rec=new MediaRecorder(st);chunks=[];
@@ -1236,7 +1311,7 @@ $("bRec").onclick=async()=>{
   }catch{Cryo.toast("err","マイクを使えません")}
 };
 $("bLoc").onclick=async()=>{
-  if(!ready()||!await ask("現在地を送信","現在地を相手に送ります。よろしいですか?","送る",false,true))return;
+  if(!needConn()||!await ask("現在地を送信","現在地を相手に送ります。よろしいですか?","送る",false,true))return;
   navigator.geolocation.getCurrentPosition(p=>{
     const loc={lat:+p.coords.latitude.toFixed(5),lng:+p.coords.longitude.toFixed(5)};
     const m=addMsg({id:uid(),mine:true,name:myName(),ts:Date.now(),loc,sending:true});tx({t:"m",id:m.id,ts:m.ts,loc});track(m);
@@ -1337,10 +1412,17 @@ const navHome=()=>navs.forEach(n=>n.sl.move(n.home));
 ["profSheet","histSheet"].forEach(id=>$(id).addEventListener("close",navHome));
 $("sideCol").onclick=()=>{$("side").classList.toggle("col");setTimeout(()=>Cryo.refresh($("side")),420)};
 showProf();
+$("pass").value=localStorage.getItem(PW)||"";
+$("pass").oninput=()=>{try{localStorage.setItem(PW,$("pass").value.trim())}catch{}};
+$("reBtn").onclick=()=>toLink(true);$("reHome").onclick=()=>toLink(false);
 
 function chatStart(){
-  $("log").textContent="";msgs.clear();peerName="相手";$("peer").textContent="";$("peerBio").textContent="";$("pAv").textContent="🙂";
-  sess={id:uid(),ts:Date.now()};tx({t:"hi",name:myName(),icon:prof.icon,bio:prof.bio});sys("接続しました");Cryo.toast("ok","接続しました");
+  const re=resumeF&&sess;resumeF=false;
+  if(re)chkName=peerName;   /* 再接続: 履歴は残し、相手の名前が変わっていたら知らせる */
+  else{$("log").textContent="";msgs.clear();peerName="相手";$("peer").textContent="";$("peerBio").textContent="";$("pAv").textContent="🙂";sess={id:uid(),ts:Date.now()}}
+  replyTo=editing=null;setBar("");$("sendT").textContent="送信";$("typing").textContent="";
+  tx({t:"hi",name:myName(),icon:prof.icon,bio:prof.bio});
+  const t=re?"再接続しました":"接続しました";sys(t);Cryo.toast("ok",t);
 }
 
 /* 効果音スイッチ */
