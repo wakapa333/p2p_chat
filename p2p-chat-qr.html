@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>P2Pチャット</title>
+<meta name="theme-color" content="#071423">
+<meta name="application-name" content="P2Pチャット">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="P2Pチャット">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <style>
@@ -532,6 +541,7 @@ canvas#qr{width:min(82vw,44vh);height:auto;background:#fff;image-rendering:pixel
 <button class="facet row" id="homeProf" aria-label="プロフィールを編集"><div class="content"><span class="who"><span class="av" id="hAv"></span><span><b id="hName"></b><small id="hBio"></small></span></span><span class="state">編集</span></div></button>
 <div class="fg" style="margin:0 0 14px"><label for="pass">合言葉(任意)</label><div class="fld"><input id="pass" maxlength="30" placeholder="お互い同じ合言葉を入れると接続できます" autocomplete="off"></div></div>
 <button class="facet btn " id="go" data-on="true"><div class="frost"></div><span class="content">つなぐ</span></button>
+<button class="facet btn sub hide" id="inst" data-on="true"><div class="frost"></div><span class="content">ホーム画面に追加</span></button>
 <div class="row-h" style="margin-top:16px"><span class="state">効果音</span><button class="sw" id="snd" role="switch" aria-checked="true" aria-label="効果音"></button></div>
 <p class="hint">お互いに「つなぐ」を押し、画面を向かい合わせて5秒ほど見せ合うと接続されます。ニックネームやアイコンは、プロフィールから変えられます。合言葉を入れた場合は、お互い同じ合言葉でないと接続されません(どちらも空欄ならそのまま接続されます)。</p>
 </div></section>
@@ -545,7 +555,7 @@ canvas#qr{width:min(82vw,44vh);height:auto;background:#fff;image-rendering:pixel
 </section>
 
 <section id="chat">
-<div class="facet" style="--c:12px"><div class="content bar"><span class="who"><span class="av" id="pAv">🙂</span><span><b id="peer"></b> <span class="state" id="typing"></span><small id="peerBio"></small></span></span><span class="badge idle stb">未接続</span></div></div>
+<div class="facet" style="--c:12px"><div class="content bar"><span class="who"><span class="av" id="pAv">🙂</span><span><b id="peer"></b> <span class="state" id="typing"></span><small id="peerBio"></small></span></span><span style="display:flex;align-items:center;gap:4px"><button class="xb" id="fpBtn" aria-label="安全コード">🔒</button><span class="badge idle stb">未接続</span></span></div></div>
 <div id="logw" class="facet"><div id="log" class="content"></div></div>
 <div id="reBar" class="facet hide" style="--c:12px"><div class="content" style="padding:12px;display:grid;gap:10px"><span class="state" id="reTxt">接続が切れました。もう一度つなぐ場合は、お互いに「再接続」を押して画面を見せ合ってください(この画面の履歴は残ります)</span><div class="hrow" style="margin-top:0"><button class="facet btn" id="reBtn" data-on="true"><div class="frost"></div><span class="content">再接続</span></button><button class="facet btn sub" id="reHome" data-on="true"><div class="frost"></div><span class="content">ホームへ</span></button></div></div></div>
 <div id="rbar" class="hide"><span id="rtxt"></span><button class="xb" id="rx" aria-label="取り消し">✕</button></div>
@@ -580,6 +590,11 @@ canvas#qr{width:min(82vw,44vh);height:auto;background:#fff;image-rendering:pixel
 <div class="hrow"><button class="facet btn sub" id="ex" data-on="true"><div class="frost"></div><span class="content">書き出し(.txt)</span></button><button class="facet btn sub" id="clr" data-on="true"><div class="frost"></div><span class="content">履歴を削除</span></button></div>
 </div></div></dialog>
 
+<dialog class="dlg" id="fpDlg"><div class="shell"><div class="pane">
+<h2>安全コード</h2><p>相手の画面にも同じ絵文字が同じ順番で出ていれば、目の前の相手と直接つながっています。</p>
+<div id="fpCode" style="font-size:34px;letter-spacing:.15em;text-align:center;line-height:1.6;margin:12px 0;white-space:pre-line"></div>
+<div class="bt" style="margin-top:0"><button class="facet btn danger" id="fpNo" data-on="true"><div class="frost"></div><span class="content">違う(切断)</span></button><button class="facet btn" id="fpOk" data-on="true"><div class="frost"></div><span class="content">一致した</span></button></div>
+</div></div></dialog>
 <dialog class="dlg" id="askDlg"><div class="shell"><div class="pane">
 <h2 id="askT"></h2><p id="askP"></p>
 <div class="bt" style="margin-top:0"><button class="facet btn sub" id="askNo" data-on="true" data-close><div class="frost"></div><span class="content">キャンセル</span></button><button class="facet btn" id="askOk" data-on="true"><div class="frost"></div><span class="content" id="askOkT">OK</span></button></div>
@@ -949,7 +964,7 @@ const $=id=>document.getElementById(id);
 const setSt=(k,t)=>document.querySelectorAll(".stb").forEach(b=>{b.className="badge stb "+k;b.textContent=t});
 const cfg={iceServers:[{urls:"stun:stun.l.google.com:19302"}]};
 let pc,dc,nonce,answering,gotAns,done,stream,timer;
-let inChat=false,lostF=false,resumeF=false,dropT,authed=false,myN="",authT,aq=Promise.resolve(),chkName="";
+let fpVer=false,inChat=false,lostF=false,resumeF=false,dropT,authed=false,myN="",authT,aq=Promise.resolve(),chkName="";
 /* ---- プロフィール(この端末に保存) ---- */
 const PK="p2pchat:profile";
 const ICONS=[...new Intl.Segmenter().segment("🙂😎🦊🐱🐶🐼🐧🦉🌸⭐🔥🍣🎮🚃🌙☕")].map(x=>x.segment);
@@ -1055,17 +1070,26 @@ async function handle(e){
 /* 受信は1本の列に並べて順番に処理する(確認が済む前に届いたメッセージを取りこぼさないため) */
 function onData(e){aq=aq.then(()=>handle(e)).catch(()=>{})}
 
+/* ---- 安全コード(フィンガープリント確認) ----
+   双方のDTLS指紋から8個の絵文字を作る。両端末で同じ並びなら、QRで受け取った相手と直接つながっている。 */
+const SAFE=Array.from("🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🐔🐧🐦🐤🦆🦅🦉🐺🐗🐴🦄🐝🐛🦋🐌🐞🐜🐢🐍🐙🦑🦀🐠🐟🐬🐳🐘🦒🐫🌵🌲🌴🍀🍁🍄🌻🌹🌙⭐🔥💧🍎🍊🍋🍉🍇🍓🍑🍔");
+async function safeCode(){
+  const fp=[fpOf(pc.localDescription.sdp),fpOf(pc.remoteDescription.sdp)].sort().join("/");
+  const h=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("p2pchat-safe|"+fp)));
+  return Array.from(h.slice(0,8),b=>SAFE[b&63]);
+}
+
 /* ---- チャット画面への出入り・切断・再接続 ---- */
 function enterChat(){
-  inChat=true;lostF=false;
+  inChat=true;lostF=false;fpVer=false;$("fpBtn").textContent="🔒";
   $("link").classList.add("hide");$("chat").style.display="flex";document.body.classList.add("inchat");
   chatStart();$("msg").focus();
 }
-function lost(){
+function lost(why){
   if(!inChat||lostF)return;
   lostF=true;clearTimeout(dropT);setSt("err","切断");
   if(inc){inc.m.failed=true;inc.m.file.err=true;render(inc.m);inc=null}   /* 受信途中のファイルは失敗扱い */
-  sys("相手との接続が切れました");Cryo.toast("err","相手との接続が切れました");
+  sys(why||"相手との接続が切れました");Cryo.toast("err",why||"相手との接続が切れました");
   $("reBar").classList.remove("hide");$("log").scrollTop=1e9;
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&inChat&&!ready())lost()});
@@ -1415,6 +1439,23 @@ showProf();
 $("pass").value=localStorage.getItem(PW)||"";
 $("pass").oninput=()=>{try{localStorage.setItem(PW,$("pass").value.trim())}catch{}};
 $("reBtn").onclick=()=>toLink(true);$("reHome").onclick=()=>toLink(false);
+$("fpBtn").onclick=async()=>{
+  if(!inChat||lostF||!pc||!pc.remoteDescription)return;
+  try{const e=await safeCode();$("fpCode").textContent=e.slice(0,4).join(" ")+"\n"+e.slice(4).join(" ");Cryo.openDialog($("fpDlg"))}
+  catch{Cryo.toast("err","安全コードを作れませんでした")}
+};
+$("fpOk").onclick=()=>{fpVer=true;$("fpBtn").textContent="✅";Cryo.closeDialog($("fpDlg"));setTimeout(()=>Cryo.toast("ok","安全コードを確認しました"),450)};
+$("fpNo").onclick=()=>{
+  Cryo.closeDialog($("fpDlg"));
+  setTimeout(()=>{if(dc)dc.onclose=null;if(pc){pc.onconnectionstatechange=null;pc.close()}lost("安全コードが一致しなかったため、接続を切りました")},450);
+};
+
+/* ---- PWA: インストール案内とService Worker ---- */
+let instEv=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEv=e;$("inst").classList.remove("hide")});
+addEventListener("appinstalled",()=>{instEv=null;$("inst").classList.add("hide")});
+$("inst").onclick=async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch{}instEv=null;$("inst").classList.add("hide")};
+if("serviceWorker"in navigator&&window.isSecureContext)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 
 function chatStart(){
   const re=resumeF&&sess;resumeF=false;
@@ -1423,6 +1464,7 @@ function chatStart(){
   replyTo=editing=null;setBar("");$("sendT").textContent="送信";$("typing").textContent="";
   tx({t:"hi",name:myName(),icon:prof.icon,bio:prof.bio});
   const t=re?"再接続しました":"接続しました";sys(t);Cryo.toast("ok",t);
+  if(!re)sys("🔒 右上の鍵で、相手と安全コードを見比べられます");
 }
 
 /* 効果音スイッチ */
