@@ -436,9 +436,30 @@ dialog::backdrop{background:rgba(3,10,20,.58)}
 
 
 /* ===== アプリ固有(Cryoの上に載せる) ===== */
-html,body{height:100%}
-body{overflow:hidden}
+html{height:100%}
+@supports (height:100dvh){html{height:100dvh}}
+body{height:100%;min-height:0;overflow:hidden}
 .app{max-width:640px;height:100%;padding:12px;display:flex;flex-direction:column;gap:10px}
+#main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
+.side{display:none}
+.tabbar{max-width:none;margin:0;flex:none}
+.tabs{grid-template-columns:repeat(3,1fr)}
+.tabs button{min-height:52px;padding:8px 4px 6px}
+@media (min-width:820px){
+  .app{max-width:1000px;flex-direction:row;gap:14px}
+  .side{display:block;align-self:stretch}
+  .tabbar{display:none}
+}
+.sidei{height:100%;display:flex;flex-direction:column}
+.sideact{margin-top:auto;display:grid;gap:4px;padding-top:8px;border-top:1px solid var(--track)}
+body.inchat #appHead{display:none}
+.av{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;background:var(--track);font-size:20px;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+.who{display:flex;align-items:center;gap:10px;min-width:0;text-align:left}
+.who small{display:block;font-size:12px;color:var(--sub)}
+#homeProf{display:block;width:100%;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;margin-bottom:14px}
+.icons{display:flex;flex-wrap:wrap;gap:6px}
+.icons .tag{font-size:20px;padding:4px 10px}
+.tools .btn.icon .content{padding:8px}
 h1{font-size:18px;letter-spacing:.08em}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px}
 .hide{display:none!important}
@@ -492,16 +513,26 @@ canvas#qr{width:min(82vw,44vh);height:auto;background:#fff;image-rendering:pixel
 </head>
 <body>
 <div class="app">
-
-<header class="facet" style="--c:12px"><div class="content bar"><h1>P2Pチャット</h1><span id="st" class="badge idle">未接続</span></div></header>
+<aside class="facet side" id="side"><div class="content sidei">
+<div class="sideh"><span class="logo">P2Pチャット</span><button class="sidecol" id="sideCol" aria-label="サイドバーを開閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>
+<nav class="sidenav" id="sideNav">
+<button class="it" data-nav="home" aria-current="page" data-tip="ホーム"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/></svg><span class="lb">ホーム</span></button>
+<button class="it" data-nav="profile" data-tip="プロフィール"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="lb">プロフィール</span></button>
+<button class="it" data-nav="history" data-tip="履歴・検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lb">履歴・検索</span></button>
+</nav>
+<div class="sideact">
+<button class="it" data-act="export" data-tip="履歴を書き出し"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lb">履歴を書き出し</span></button>
+<button class="it" data-act="clear" data-tip="履歴を削除"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg><span class="lb">履歴を削除</span></button>
+</div>
+</div></aside>
+<main id="main">
+<header id="appHead" class="facet" style="--c:12px"><div class="content bar"><h1>P2Pチャット</h1><span class="badge idle stb">未接続</span></div></header>
 
 <section id="home" class="facet"><div class="content pad">
-<div class="fg" style="margin-top:0"><label for="name">ニックネーム</label><div class="fld"><input id="name" placeholder="ニックネーム" maxlength="20" autocomplete="off"></div></div>
-<div style="height:14px"></div>
+<button class="facet row" id="homeProf" aria-label="プロフィールを編集"><div class="content"><span class="who"><span class="av" id="hAv"></span><span><b id="hName"></b><small id="hBio"></small></span></span><span class="state">編集</span></div></button>
 <button class="facet btn " id="go" data-on="true"><div class="frost"></div><span class="content">つなぐ</span></button>
-<button class="facet btn sub" id="bHist2" data-on="true"><div class="frost"></div><span class="content">履歴・検索</span></button>
 <div class="row-h" style="margin-top:16px"><span class="state">効果音</span><button class="sw" id="snd" role="switch" aria-checked="true" aria-label="効果音"></button></div>
-<p class="hint">お互いに「つなぐ」を押し、画面を向かい合わせて5秒ほど見せ合うと接続されます。</p>
+<p class="hint">お互いに「つなぐ」を押し、画面を向かい合わせて5秒ほど見せ合うと接続されます。ニックネームやアイコンは、プロフィールから変えられます。</p>
 </div></section>
 
 <section id="link" class="hide">
@@ -513,15 +544,28 @@ canvas#qr{width:min(82vw,44vh);height:auto;background:#fff;image-rendering:pixel
 </section>
 
 <section id="chat">
-<div class="facet" style="--c:12px"><div class="content bar"><span><b id="peer"></b> <span class="state" id="typing"></span></span><button class="facet btn sub icon" id="bHist" data-on="true" data-tip="履歴・検索" aria-label="履歴・検索"><div class="frost"></div><span class="content"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span></button></div></div>
+<div class="facet" style="--c:12px"><div class="content bar"><span class="who"><span class="av" id="pAv">🙂</span><span><b id="peer"></b> <span class="state" id="typing"></span><small id="peerBio"></small></span></span><span class="badge idle stb">未接続</span></div></div>
 <div id="logw" class="facet"><div id="log" class="content"></div></div>
 <div id="rbar" class="hide"><span id="rtxt"></span><button class="xb" id="rx" aria-label="取り消し">✕</button></div>
 <div class="tools"><button class="facet btn sub icon" id="bFile" data-on="true" data-tip="ファイル・画像" aria-label="ファイル・画像"><div class="frost"></div><span class="content"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 01-7-7L13.5 4a3.4 3.4 0 014.8 4.8L10 17a1.8 1.8 0 01-2.6-2.6L14.5 7.3"/></svg></span></button><button class="facet btn sub icon" id="bRec" data-on="true" data-tip="音声メッセージ" aria-label="音声メッセージ"><div class="frost"></div><span class="content"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l1.5-2h3L15 6v6l-1.5 2h-3L9 12zM5 11a7 7 0 0014 0M12 18v3"/></svg></span></button><button class="facet btn sub icon" id="bLoc" data-on="true" data-tip="位置情報" aria-label="位置情報"><div class="frost"></div><span class="content"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-6-6-11a6 6 0 0112 0c0 5-6 11-6 11z"/><path d="M12 10v.01"/></svg></span></button><button class="facet btn sub icon" id="bEmo" data-on="true" data-tip="絵文字" aria-label="絵文字"><div class="frost"></div><span class="content"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14c1 1.5 2 2 3.5 2s2.5-.5 3.5-2M9 9.5v.01M15 9.5v.01"/></svg></span></button></div>
 <div class="comp"><div class="fld"><input id="msg" placeholder="メッセージ" autocomplete="off"></div><button class="facet btn" id="send" data-on="true"><div class="frost"></div><span class="content"><i class="spin sm"></i><span id="sendT">送信</span></span></button></div>
 <input type="file" id="file" class="hide" multiple>
 </section>
-
+</main>
+<nav class="facet tabbar" aria-label="メニュー"><div class="content tabs" id="tabs">
+<button data-nav="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/></svg><span>ホーム</span></button>
+<button data-nav="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span>プロフィール</span></button>
+<button data-nav="history"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>履歴</span></button>
+</div></nav>
 </div>
+
+<dialog class="sheet" id="profSheet"><div class="shell"><div class="grab"><i></i></div><div class="pane">
+<h2>プロフィール</h2>
+<div class="fg" style="margin-top:0"><label>アイコン</label><div class="icons" id="icons"></div></div>
+<div class="fg"><label for="pName">ニックネーム</label><div class="fld"><input id="pName" maxlength="20" placeholder="名無し" autocomplete="off"></div></div>
+<div class="fg"><label for="pBio">ひとこと</label><div class="fld"><input id="pBio" maxlength="40" placeholder="自己紹介など" autocomplete="off"></div></div>
+<div class="hrow" style="margin-top:16px"><button class="facet btn" id="pSave" data-on="true"><div class="frost"></div><span class="content">保存</span></button></div>
+</div></div></dialog>
 
 <dialog class="sheet" id="actSheet"><div class="shell"><div class="grab"><i></i></div><div class="pane"><div class="er" id="actEmo"></div><div class="acts" id="acts"></div></div></div></dialog>
 
@@ -900,10 +944,15 @@ canvas#qr{width:min(82vw,44vh);height:auto;background:#fff;image-rendering:pixel
 <script>
 
 const $=id=>document.getElementById(id);
-const setSt=(k,t)=>{const b=$("st");b.className="badge "+k;b.textContent=t};
+const setSt=(k,t)=>document.querySelectorAll(".stb").forEach(b=>{b.className="badge stb "+k;b.textContent=t});
 const cfg={iceServers:[{urls:"stun:stun.l.google.com:19302"}]};
 let pc,dc,nonce,answering,gotAns,done,stream,timer;
-const myName=()=>$("name").value.trim()||"名無し";
+/* ---- プロフィール(この端末に保存) ---- */
+const PK="p2pchat:profile";
+const ICONS=[...new Intl.Segmenter().segment("🙂😎🦊🐱🐶🐼🐧🦉🌸⭐🔥🍣🎮🚃🌙☕")].map(x=>x.segment);
+let prof={name:"",icon:"🙂",bio:""},pick="🙂",peerIcon="🙂";
+try{prof=Object.assign(prof,JSON.parse(localStorage.getItem(PK)))}catch{}
+const myName=()=>(prof.name||"").trim()||"名無し";
 
 /* ---- SDP圧縮(QRを小さくするため必要最小限だけ送る) ---- */
 const hex2b64=h=>btoa(String.fromCharCode(...h.match(/../g).map(x=>parseInt(x,16))));
@@ -954,7 +1003,7 @@ function newPC(){
 }
 function bind(ch){
   dc=ch;
-  ch.binaryType="arraybuffer";ch.onopen=()=>{done=true;stopCam();$("link").classList.add("hide");$("chat").style.display="flex";chatStart();$("msg").focus()};
+  ch.binaryType="arraybuffer";ch.onopen=()=>{done=true;stopCam();$("link").classList.add("hide");$("chat").style.display="flex";document.body.classList.add("inchat");chatStart();$("msg").focus()};
   ch.onmessage=onData;
 }
 
@@ -1120,7 +1169,7 @@ function onData(e){
   let d;try{d=JSON.parse(e.data)}catch{return}
   const m=msgs.get(d.id);
   switch(d.t){
-    case "hi":peerName=d.name||"相手";$("peer").textContent=peerName;save();break;
+    case "hi":peerName=d.name||"相手";$("peer").textContent=peerName;$("pAv").textContent=d.icon||"🙂";$("peerBio").textContent=d.bio||"";save();break;
     case "m":addMsg({id:d.id,mine:false,name:peerName,text:d.text,ts:d.ts,reply:d.reply,loc:d.loc});break;
     case "fs":inc={f:d,parts:[],got:0,m:addMsg({id:d.id,mine:false,name:peerName,ts:d.ts,reply:d.reply,file:{kind:d.kind,name:d.name,size:d.size,prog:0}})};break;
     case "fe":if(inc&&inc.m.id===d.id){inc.m.file.url=URL.createObjectURL(new Blob(inc.parts,{type:inc.f.mime}));inc.m.file.prog=1;render(inc.m);inc=null}break;
@@ -1187,7 +1236,7 @@ $("bRec").onclick=async()=>{
   }catch{Cryo.toast("err","マイクを使えません")}
 };
 $("bLoc").onclick=async()=>{
-  if(!ready()||!await ask("現在地を送信","現在地を相手に送ります。よろしいですか?","送る"))return;
+  if(!ready()||!await ask("現在地を送信","現在地を相手に送ります。よろしいですか?","送る",false,true))return;
   navigator.geolocation.getCurrentPosition(p=>{
     const loc={lat:+p.coords.latitude.toFixed(5),lng:+p.coords.longitude.toFixed(5)};
     const m=addMsg({id:uid(),mine:true,name:myName(),ts:Date.now(),loc,sending:true});tx({t:"m",id:m.id,ts:m.ts,loc});track(m);
@@ -1196,15 +1245,23 @@ $("bLoc").onclick=async()=>{
 EMO.forEach(e=>{const b=el("button","",e);b.onclick=()=>{$("msg").value+=e;$("msg").focus()};$("emo").append(b)});
 $("bEmo").onclick=()=>Cryo.openDialog($("emoSheet"));
 
+/* 警告音つきでダイアログを開く(通常の開く音は鳴らさない) / 音なしで閉じる */
+function openWarn(d){
+  document.querySelectorAll(".rip").forEach(r=>r.remove());
+  d.classList.remove("closing");
+  const sh=d.querySelector(".shell");if(sh){sh.style.transform="";sh.style.transition=""}
+  d.showModal();CryoSound.play("warn");
+}
+function closeQuiet(d){if(!d.open||d.classList.contains("closing"))return;d.classList.add("closing");setTimeout(()=>{d.close();d.classList.remove("closing")},230)}
 /* 確認ダイアログ(Cryoのdlg) */
 let askFn=null,askRes=false;
-function ask(t,p,ok,danger){
+function ask(t,p,ok,danger,warn){
   return new Promise(res=>{
     $("askT").textContent=t;$("askP").textContent=p;$("askOkT").textContent=ok||"OK";
-    $("askOk").classList.toggle("danger",!!danger);askFn=res;askRes=false;Cryo.openDialog($("askDlg"));
+    $("askOk").classList.toggle("danger",!!danger);askFn=res;askRes=false;warn?openWarn($("askDlg")):Cryo.openDialog($("askDlg"));
   });
 }
-$("askOk").onclick=()=>{askRes=true;Cryo.closeDialog($("askDlg"))};
+$("askOk").onclick=()=>{askRes=true;if($("askOk").classList.contains("danger")){CryoSound.play("del");closeQuiet($("askDlg"))}else Cryo.closeDialog($("askDlg"))};
 $("askDlg").addEventListener("close",()=>{if(askFn){askFn(askRes);askFn=null}});
 
 /* メッセージ操作(ボトムシート) */
@@ -1212,7 +1269,7 @@ function openMenu(m){
   const eo=$("actEmo");eo.textContent="";
   EMO.slice(0,7).forEach(e=>{const b=el("button","",e);b.onclick=()=>{Cryo.closeDialog($("actSheet"));toggleRe(m,e,"me");tx({t:"react",id:m.id,emoji:e})};eo.append(b)});
   const a=$("acts");a.textContent="";
-  const add=(t,f,cls)=>{const b=el("button",cls||"",t);b.onclick=()=>{Cryo.closeDialog($("actSheet"));f()};a.append(b)};
+  const add=(t,f,cls)=>{const b=el("button",cls||"",t);b.onclick=()=>{(cls==="dgr"?closeQuiet:Cryo.closeDialog)($("actSheet"));f()};a.append(b)};
   add("返信",()=>setReply(m));
   if(m.text)add("コピー",()=>{navigator.clipboard&&navigator.clipboard.writeText(m.text);Cryo.toast("ok","コピーしました")});
   if(m.mine&&m.text)add("編集",()=>{editing=m;replyTo=null;$("msg").value=m.text;$("sendT").textContent="更新";setBar("✏ 編集中");$("msg").focus()});
@@ -1240,17 +1297,50 @@ function renderHist(){
   if(!L.children.length)L.textContent="該当する履歴がありません";
 }
 const openHist=()=>{$("q").value="";renderHist();Cryo.openDialog($("histSheet"))};
-$("bHist").onclick=$("bHist2").onclick=openHist;
 $("q").oninput=renderHist;
-$("ex").onclick=()=>{
-  const t=histAll().reverse().map(s=>"=== "+new Date(s.ts).toLocaleString("ja-JP")+" "+s.peer+" ===\n"+s.msgs.map(m=>lineOf(m,s)).join("\n")).join("\n\n");
+function exportHist(){
+  const all=histAll().filter(x=>x.msgs.length);
+  if(!all.length){Cryo.toast("info","書き出せる履歴がありません");return}
+  const t=all.reverse().map(x=>"=== "+new Date(x.ts).toLocaleString("ja-JP")+" "+x.peer+" ===\n"+x.msgs.map(m=>lineOf(m,x)).join("\n")).join("\n\n");
   const a=el("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain"}));a.download="p2pchat-history.txt";a.click();
+  Cryo.toast("ok","履歴を書き出しました");   /* 完了音(ok)はトーストが鳴らす */
+}
+async function delHist(){
+  if(await ask("履歴を削除","この端末に保存した履歴をすべて削除します。元に戻せません。","削除",true,true)){localStorage.removeItem(KEY);renderHist()}
+}
+$("ex").onclick=exportHist;$("clr").onclick=delHist;
+
+/* ---- プロフィール画面 ---- */
+function showProf(){$("hName").textContent=myName();$("hBio").textContent=prof.bio||"ひとこと未設定";$("hAv").textContent=prof.icon}
+function drawIcons(){
+  const b=$("icons");b.textContent="";
+  ICONS.forEach(e=>{const t=el("button","tag",e);t.setAttribute("aria-pressed",String(e===pick));t.onclick=()=>{pick=e;drawIcons()};b.append(t)});
+}
+function openProfile(){$("pName").value=prof.name||"";$("pBio").value=prof.bio||"";pick=prof.icon;drawIcons();Cryo.openDialog($("profSheet"))}
+$("pSave").onclick=()=>{
+  prof={name:$("pName").value.trim(),icon:pick,bio:$("pBio").value.trim()};
+  try{localStorage.setItem(PK,JSON.stringify(prof))}catch{}
+  showProf();tx({t:"hi",name:myName(),icon:prof.icon,bio:prof.bio});
+  Cryo.closeDialog($("profSheet"));Cryo.toast("ok","プロフィールを保存しました");
 };
-$("clr").onclick=async()=>{if(await ask("履歴を削除","この端末に保存した履歴をすべて削除します。元に戻せません。","削除",true)){localStorage.removeItem(KEY);renderHist();Cryo.toast("ok","履歴を削除しました")}};
+$("homeProf").onclick=openProfile;
+
+/* ---- ナビ(スマホ=下部タブバー / PC=サイドバー) ---- */
+const navs=[];
+[["tabs","button",false],["sideNav",".it",true]].forEach(([id,sel,v])=>{
+  const box=$(id),sl=Cryo.slider(box,sel,v);if(sl)navs.push({sl,home:box.querySelector('[data-nav="home"]')});
+});
+const NAV={home:()=>{},profile:openProfile,history:openHist};
+document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>NAV[b.dataset.nav]()));
+document.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>b.dataset.act==="export"?exportHist():delHist()));
+const navHome=()=>navs.forEach(n=>n.sl.move(n.home));
+["profSheet","histSheet"].forEach(id=>$(id).addEventListener("close",navHome));
+$("sideCol").onclick=()=>{$("side").classList.toggle("col");setTimeout(()=>Cryo.refresh($("side")),420)};
+showProf();
 
 function chatStart(){
-  $("log").textContent="";msgs.clear();peerName="相手";$("peer").textContent="";
-  sess={id:uid(),ts:Date.now()};tx({t:"hi",name:myName()});sys("接続しました");Cryo.toast("ok","接続しました");
+  $("log").textContent="";msgs.clear();peerName="相手";$("peer").textContent="";$("peerBio").textContent="";$("pAv").textContent="🙂";
+  sess={id:uid(),ts:Date.now()};tx({t:"hi",name:myName(),icon:prof.icon,bio:prof.bio});sys("接続しました");Cryo.toast("ok","接続しました");
 }
 
 /* 効果音スイッチ */
