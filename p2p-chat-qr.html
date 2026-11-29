@@ -1271,7 +1271,7 @@ function openMenu(m){
   const a=$("acts");a.textContent="";
   const add=(t,f,cls)=>{const b=el("button",cls||"",t);b.onclick=()=>{(cls==="dgr"?closeQuiet:Cryo.closeDialog)($("actSheet"));f()};a.append(b)};
   add("返信",()=>setReply(m));
-  if(m.text)add("コピー",()=>{navigator.clipboard&&navigator.clipboard.writeText(m.text);Cryo.toast("ok","コピーしました")});
+  if(m.text)add("コピー",()=>{navigator.clipboard&&navigator.clipboard.writeText(m.text);setTimeout(()=>Cryo.toast("ok","コピーしました"),450)});
   if(m.mine&&m.text)add("編集",()=>{editing=m;replyTo=null;$("msg").value=m.text;$("sendT").textContent="更新";setBar("✏ 編集中");$("msg").focus()});
   if(m.mine)add("削除",()=>{m.del=true;m.text="";m.file=null;m.loc=null;tx({t:"del",id:m.id});render(m);save();if(window.CryoSound)CryoSound.play("del")},"dgr");
   Cryo.openDialog($("actSheet"));
@@ -1321,7 +1321,7 @@ $("pSave").onclick=()=>{
   prof={name:$("pName").value.trim(),icon:pick,bio:$("pBio").value.trim()};
   try{localStorage.setItem(PK,JSON.stringify(prof))}catch{}
   showProf();tx({t:"hi",name:myName(),icon:prof.icon,bio:prof.bio});
-  Cryo.closeDialog($("profSheet"));Cryo.toast("ok","プロフィールを保存しました");
+  Cryo.closeDialog($("profSheet"));setTimeout(()=>Cryo.toast("ok","プロフィールを保存しました"),450);   /* 閉じる音が鳴り終わってから完了音 */
 };
 $("homeProf").onclick=openProfile;
 
